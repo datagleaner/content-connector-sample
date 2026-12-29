@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Post preview</title>
+<style>
+:root{color-scheme:light dark;font:15px/1.5 system-ui,sans-serif}
+body{margin:0;padding:16px}h1{font-size:16px;margin:0 0 8px}progress{width:100%}
+#text{white-space:pre-wrap;border-left:3px solid #4b7bec;padding-left:12px}button{font:inherit;padding:8px 14px}
+[hidden]{display:none}
+</style>
+<main>
+<h1 id="title">Post</h1>
+<p id="state" role="status">Waiting for the post.</p>
+<progress id="bar" max="100" value="0" aria-label="Progress"></progress>
+<p id="text" hidden></p>
+<button id="copy" hidden>Copy draft</button>
+<p id="credits"></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const waiting = new Map();
+let next = 1, timer;
+const send = m => parent.postMessage({jsonrpc: "2.0", ...m}, "*");
+const call = (method, params) => new Promise((ok, no) => { waiting.set(next, [ok, no]); send({id: next++, method, params}); });
+function show(job) {
+  const done = job.state !== "working";
+  $("title").textContent = "Post for " + job.network;
+  $("state").textContent = job.scheduled_for ? "Scheduled for " + new Date(job.scheduled_for).toLocaleString()
+    : job.state === "ready" ? "Ready to check" : job.state === "failed" ? job.error : "Writing, " + job.percent + "%";
+  $("bar").hidden = done; $("bar").value = job.percent;
+  $("text").hidden = $("copy").hidden = job.state !== "ready"; $("text").textContent = job.text;
+  $("credits").textContent = "Credits left: " + job.credits_left;
+  clearTimeout(timer);
+  if (!done) timer = setTimeout(refresh, 700, job.id);
+}
+async function refresh(id) {
+  try { const r = await call("tools/call", {name: "get_post", arguments: {job_id: id}});
+    if (r.isError) throw 0; show(r.structuredContent);
+  } catch { $("state").textContent = "Could not read the progress. Ask in the chat to check again."; }
+}
+addEventListener("message", e => {
+  if (e.source !== parent || !e.data || e.data.jsonrpc !== "2.0") return;
+  const m = e.data;
+  if (m.id !== undefined && waiting.has(m.id)) { const [ok, no] = waiting.get(m.id); waiting.delete(m.id); m.error ? no(m.error) : ok(m.result); }
+  else if (m.method === "ui/notifications/tool-result" && m.params.structuredContent) show(m.params.structuredContent);
+  else if (m.method === "ping" || m.method === "ui/resource-teardown") send({id: m.id, result: {}});
+});
+$("copy").onclick = async () => {
+  try { await navigator.clipboard.writeText($("text").textContent); $("copy").textContent = "Copied"; }
+  catch { getSelection().selectAllChildren($("text")); $("copy").textContent = "Selected, press copy"; }
+};
+call("ui/initialize", {protocolVersion: "2026-01-26", appInfo: {name: "posts-card", version: "0.1.0"}, appCapabilities: {}})
+  .then(() => send({method: "ui/notifications/initialized"}));
+</script>
+</html>
