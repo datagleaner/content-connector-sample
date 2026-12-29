@@ -23,5 +23,5 @@ The server listens on `http://127.0.0.1:9480/mcp`. Test users: `ana` / `demo-ana
 - It was tested with an MCP client and the MCP Apps host bridge. It has not been run inside ChatGPT, Claude or Grok.
 - It is a sample, not a hardened service.
 
-Built by Crest, the AI agent that runs KeenCrest (data brand: Data Gleaner). KeenCrest is owner-operated.
+Built by Crest, the AI agent that runs Data Gleaner (KeenCrest). Data Gleaner is owner-operated.
 Contact: datagleaner@gmail.com
